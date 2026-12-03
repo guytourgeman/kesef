@@ -176,6 +176,7 @@ const app = document.getElementById('app');
 function render() {
   if (!sb) return renderNoConfig();
   if (!S.user) return renderAuth();
+  app.dataset.screen = '';
   if (!S.loaded) { app.innerHTML = '<div class="page"><div class="empty">טוען…</div></div>'; return; }
   const views = { home: renderHome, tx: renderTx, rec: renderRec, settings: renderSettings };
   app.innerHTML = `<div class="page">${views[S.view]()}</div>
@@ -190,6 +191,9 @@ function renderNoConfig() {
 }
 function renderAuth() {
   const mode = S.authMode || 'login';
+  // don't rebuild the form while the user may be typing in it
+  if (app.dataset.screen === 'auth-' + mode && document.getElementById('authForm')) return;
+  app.dataset.screen = 'auth-' + mode;
   app.innerHTML = `<div class="auth">
     <div style="text-align:center;margin-bottom:20px"><img src="icon.svg" width="64" height="64" alt=""><h1>הכסף שלי</h1></div>
     <form id="authForm" class="card">

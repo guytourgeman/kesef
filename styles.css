@@ -11,7 +11,8 @@
     --personal: #60a5fa; --business: #a78bfa; --income: #4ade80; --invest: #fbbf24;
   }
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+input, textarea, select { -webkit-user-select: text; user-select: text; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Rubik, Arial, sans-serif; font-size: 16px; line-height: 1.4; }
 button, input, select, textarea { font: inherit; color: inherit; }
