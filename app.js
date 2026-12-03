@@ -20,6 +20,7 @@ const CURS = ['EUR', 'USD', 'ILS'];
 const CUR_SYM = { EUR: '€', USD: '$', ILS: '₪' };
 const FOOD_CAT = 'סופר ואוכל';
 const KU_LIMIT = 25000;
+const APP_VERSION = '4';
 const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 const catIcon = (area, cat) => (CATS[area] || []).find(c => c[0] === cat)?.[1] || '•';
 
@@ -195,7 +196,7 @@ function renderAuth() {
   if (app.dataset.screen === 'auth-' + mode && document.getElementById('authForm')) return;
   app.dataset.screen = 'auth-' + mode;
   app.innerHTML = `<div class="auth">
-    <div style="text-align:center;margin-bottom:20px"><img src="icon.svg" width="64" height="64" alt=""><h1>הכסף שלי</h1></div>
+    <div style="text-align:center;margin-bottom:20px"><img src="icon.svg" width="64" height="64" alt=""><h1>הכסף שלי</h1><div class="small muted">גרסה ${APP_VERSION}</div></div>
     <form id="authForm" class="card">
       <div class="field"><label>אימייל</label><input class="input ltr" type="email" name="email" required autocomplete="email"></div>
       <div class="field"><label>סיסמה</label><input class="input ltr" type="password" name="password" required minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></div>
@@ -412,7 +413,7 @@ function renderSettings() {
       <div class="field"><label>ייבוא קובץ גיבוי / נתוני פתיחה (JSON)</label><input type="file" accept=".json,application/json" id="jsonFile"></div>
       <div class="grid2"><button class="btn ghost sm" data-act="export-json">גיבוי (JSON)</button><button class="btn ghost sm" data-act="export-csv">ייצוא תנועות (CSV)</button></div>
     </div>
-    <div class="card small muted">מחובר כ-<span class="ltr">${esc(S.user.email)}</span> · ${S.tx.length} תנועות</div>
+    <div class="card small muted">גרסה ${APP_VERSION} · מחובר כ-<span class="ltr">${esc(S.user.email)}</span> · ${S.tx.length} תנועות</div>
     <button class="btn danger" data-act="logout">התנתקות</button>`;
 }
 
@@ -737,7 +738,8 @@ async function start(user) {
   render();
   loadRates().then(render);
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => { });
 if (sb) {
   sb.auth.getSession().then(({ data }) => { if (data.session) start(data.session.user); else render(); });
   sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' && session && (!S.user || S.user.id !== session.user.id)) start(session.user); });
