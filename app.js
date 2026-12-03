@@ -354,7 +354,16 @@ function renderTx() {
   return `<h1>תנועות</h1>
     <input class="input search" type="search" placeholder="חיפוש…" value="${esc(S.q)}" id="txSearch">
     <div class="chips" style="margin-bottom:8px">${filters.map(([k, l]) => `<button class="chip ${S.txFilter === k ? 'on' : ''}" data-txf="${k}">${l}</button>`).join('')}</div>
-    ${Object.entries(groups).map(([mk, ts]) => {
+    <div id="txList">${txListHtml()}</div>`;
+}
+function txListHtml() {
+  const q = S.q.trim().toLowerCase();
+  let list = S.tx;
+  if (S.txFilter !== 'all') list = list.filter(t => t.area === S.txFilter);
+  if (q) list = list.filter(t => (t.description + ' ' + t.category).toLowerCase().includes(q));
+  const groups = {};
+  for (const t of list.slice(0, 600)) (groups[t.date.slice(0, 7)] ||= []).push(t);
+  return `    ${Object.entries(groups).map(([mk, ts]) => {
       const out = sum(ts.filter(t => t.area !== 'income'), txEUR), inc = sum(ts.filter(t => t.area === 'income'), txEUR);
       return `<h2 class="row"><span>${monthName(mk)}</span><span class="small">${inc ? `<span class="pos">+${fmt(inc)}</span> · ` : ''}−${fmt(out)}</span></h2><div class="card list">${txItems(ts)}</div>`;
     }).join('') || '<div class="empty">אין תנועות</div>'}
@@ -417,6 +426,7 @@ function closeSheet() { sheetRoot.innerHTML = ''; }
 
 function txSheet(t) {
   const st = t ? { ...t, amount: String(t.amount) } : { area: S.lastArea || 'personal', category: '', currency: 'EUR', date: todayStr(), description: '', amount: '' };
+  const catButtons = () => CATS[st.area].map(([c, e]) => `<button type="button" class="catbtn ${st.category === c ? 'on' : ''}" data-cat="${esc(c)}"><span class="e">${e}</span>${esc(c)}</button>`).join('');
   const draw = () => {
     openSheet(`<h3>${t ? 'עריכת תנועה' : 'תנועה חדשה'}</h3>
       <div class="seg">${[['personal', 'אישי'], ['business', 'עסקי'], ['income', 'הכנסה']].map(([k, l]) => `<button type="button" class="${st.area === k ? 'on' : ''}" data-area="${k}">${l}</button>`).join('')}</div>
@@ -424,7 +434,7 @@ function txSheet(t) {
         <input class="amount-input" id="fAmount" inputmode="decimal" placeholder="0" value="${esc(st.amount)}">
         <div class="chips" style="justify-content:center">${CURS.map(c => `<button type="button" class="chip ${st.currency === c ? 'on' : ''}" data-cur="${c}">${CUR_SYM[c]} ${c}</button>`).join('')}</div>
       </div>
-      <div class="catgrid" style="margin-bottom:14px">${CATS[st.area].map(([c, e]) => `<button type="button" class="catbtn ${st.category === c ? 'on' : ''}" data-cat="${esc(c)}"><span class="e">${e}</span>${esc(c)}</button>`).join('')}</div>
+      <div class="catgrid" style="margin-bottom:14px">${catButtons()}</div>
       <div class="field"><label>תיאור</label><input class="input" id="fDesc" placeholder="על מה?" value="${esc(st.description)}"></div>
       <div class="field"><label>תאריך</label><input class="input" type="date" id="fDate" value="${st.date}"></div>
       <button class="btn" data-act="save-tx">שמירה</button>
@@ -432,9 +442,14 @@ function txSheet(t) {
       const keep = () => { st.amount = sheet.querySelector('#fAmount').value; st.description = sheet.querySelector('#fDesc').value; st.date = sheet.querySelector('#fDate').value; };
       sheet.onclick = async e => {
         const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.area) { keep(); if (st.area !== b.dataset.area) { st.area = b.dataset.area; st.category = ''; } draw(); }
-        else if (b.dataset.cur) { keep(); st.currency = b.dataset.cur; draw(); }
-        else if (b.dataset.cat) { keep(); st.category = b.dataset.cat; draw(); sheetRoot.querySelector('#fDesc').focus(); }
+        // update in place (no re-render, no programmatic focus: iOS home-screen apps lose the keyboard otherwise)
+        if (b.dataset.area) {
+          if (st.area !== b.dataset.area) { st.area = b.dataset.area; st.category = ''; }
+          sheet.querySelectorAll('[data-area]').forEach(x => x.classList.toggle('on', x.dataset.area === st.area));
+          sheet.querySelector('.catgrid').innerHTML = catButtons();
+        }
+        else if (b.dataset.cur) { st.currency = b.dataset.cur; sheet.querySelectorAll('[data-cur]').forEach(x => x.classList.toggle('on', x.dataset.cur === st.currency)); }
+        else if (b.dataset.cat) { st.category = b.dataset.cat; sheet.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('on', x.dataset.cat === st.category)); }
         else if (b.dataset.act === 'save-tx') {
           keep();
           const amount = parseFloat(String(st.amount).replace(',', '.'));
@@ -454,7 +469,6 @@ function txSheet(t) {
           S.tx = S.tx.filter(x => x.id !== t.id); closeSheet(); render(); toast('נמחק');
         }
       };
-      if (!t) setTimeout(() => sheet.querySelector('#fAmount')?.focus(), 50);
     });
   };
   draw();
@@ -698,7 +712,7 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'txSearch') { S.q = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('txSearch'); el.focus(); el.setSelectionRange(pos, pos); }
+  if (e.target.id === 'txSearch') { S.q = e.target.value; document.getElementById('txList').innerHTML = txListHtml(); }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'monefyFile' && e.target.files[0]) importMonefy(e.target.files[0]);
